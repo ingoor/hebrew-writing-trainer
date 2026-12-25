@@ -1,6 +1,6 @@
 /* Offline support: the whole app is kept in the browser cache.
    Change VERSION on every publish so installed copies pick up the new files. */
-const VERSION = 'v1';
+const VERSION = 'v2';
 const CACHE = 'hebrew-writing-trainer-' + VERSION;
 const FILES = ['./', './index.html', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png', './icons/apple-touch-icon.png'];
