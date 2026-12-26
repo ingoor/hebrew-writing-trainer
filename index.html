@@ -1222,11 +1222,14 @@ function extentPenalty(top, bottom, L) {
   return (Math.max(0, Math.abs(top - L.top) - tol) + Math.max(0, Math.abs(bottom - L.bottom) - tol)) / 100;
 }
 const EXTENT_WEIGHT = 2.2;
-/* Strictness: how close the expected letter must be to the best match, and the largest distance that still counts. */
+/* Strictness: the largest distance that still counts (max), and how far the expected letter may be behind the best
+   match: by a share of the best score (margin) or by a fixed distance (slack). The fixed distance matters for neat
+   writing, where the best score is so small that a share of it leaves almost no room. strokeSlack is added when the
+   number of strokes fits the expected letter but not the best match (a two-stroke he is not a one-stroke bet). */
 const STRICTNESS = {
-  relaxed: { margin: 0.35, max: 3.8 },
-  normal: { margin: 0.15, max: 3.0 },
-  strict: { margin: 0, max: 2.4 }
+  relaxed: { max: 3.8, margin: 0.35, slack: 0.7, strokeSlack: 0.4 },
+  normal: { max: 3.0, margin: 0.15, slack: 0.3, strokeSlack: 0.3 },
+  strict: { max: 2.4, margin: 0, slack: 0, strokeSlack: 0 }
 };
 /* Drops dots (accidental pen taps) unless the drawing has nothing else. */
 function cleanInk(strokes) {
@@ -1249,7 +1252,9 @@ function recognize(strokes, expected, strictness) {
   scores.sort((a, b) => a.score - b.score);
   const best = scores[0], exp = scores.find(s => s.ch === expected);
   const cfg = STRICTNESS[strictness] || STRICTNESS.normal;
-  const ok = !!exp && exp.score <= cfg.max && exp.score <= best.score * (1 + cfg.margin) + 1e-9;
+  const strokesFit = !!exp && LETTERS[expected].strokes.length === ink.length && LETTERS[best.ch].strokes.length !== ink.length;
+  const room = Math.max(best.score * cfg.margin, cfg.slack + (strokesFit ? cfg.strokeSlack : 0));
+  const ok = !!exp && exp.score <= cfg.max && exp.score - best.score <= room + 1e-9;
   return { status: ok ? 'ok' : 'wrong', ok, best: best.ch, bestScore: best.score, expScore: exp ? exp.score : null, scores, strokes: ink.length, top, bottom };
 }
 
