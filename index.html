@@ -1223,13 +1223,13 @@ function extentPenalty(top, bottom, L) {
 }
 const EXTENT_WEIGHT = 2.2;
 /* Strictness: the largest distance that still counts (max), and how far the expected letter may be behind the best
-   match: by a share of the best score (margin) or by a fixed distance (slack). The fixed distance matters for neat
-   writing, where the best score is so small that a share of it leaves almost no room. strokeSlack is added when the
-   number of strokes fits the expected letter but not the best match (a two-stroke he is not a one-stroke bet). */
+   match (slack). The slack is a fixed distance, not a share of the best score: a share leaves neat writing almost no
+   room, and lets a clearly different letter through when nothing matches well. strokeCost is added to every letter
+   that is written with another number of strokes than the drawing (a two-stroke kuf is not a one-stroke vav). */
 const STRICTNESS = {
-  relaxed: { max: 3.8, margin: 0.35, slack: 0.7, strokeSlack: 0.4 },
-  normal: { max: 3.0, margin: 0.15, slack: 0.3, strokeSlack: 0.3 },
-  strict: { max: 2.4, margin: 0, slack: 0, strokeSlack: 0 }
+  relaxed: { max: 3.2, slack: 0.7, strokeCost: 0.5 },
+  normal: { max: 3.0, slack: 0.3, strokeCost: 0.5 },
+  strict: { max: 2.4, slack: 0, strokeCost: 0 }
 };
 /* Drops dots (accidental pen taps) unless the drawing has nothing else. */
 function cleanInk(strokes) {
@@ -1242,19 +1242,17 @@ function recognize(strokes, expected, strictness) {
   let top = Infinity, bottom = -Infinity, left = Infinity, right = -Infinity;
   for (const s of ink) for (const [x, y] of s) { top = Math.min(top, y); bottom = Math.max(bottom, y); left = Math.min(left, x); right = Math.max(right, x); }
   if (Math.max(bottom - top, right - left) < 12) return { status: 'tiny' };
+  const cfg = STRICTNESS[strictness] || STRICTNESS.normal;
   const cloud = toCloud(ink);
   const scores = [];
   for (const L of Object.values(LETTERS)) {
     if (!L.cloud) L.cloud = toCloud(L.strokes);
     const shape = greedyMatch(cloud, L.cloud);
-    scores.push({ ch: L.ch, shape, score: shape + EXTENT_WEIGHT * extentPenalty(top, bottom, L) });
+    scores.push({ ch: L.ch, shape, score: shape + EXTENT_WEIGHT * extentPenalty(top, bottom, L) + (L.strokes.length === ink.length ? 0 : cfg.strokeCost) });
   }
   scores.sort((a, b) => a.score - b.score);
   const best = scores[0], exp = scores.find(s => s.ch === expected);
-  const cfg = STRICTNESS[strictness] || STRICTNESS.normal;
-  const strokesFit = !!exp && LETTERS[expected].strokes.length === ink.length && LETTERS[best.ch].strokes.length !== ink.length;
-  const room = Math.max(best.score * cfg.margin, cfg.slack + (strokesFit ? cfg.strokeSlack : 0));
-  const ok = !!exp && exp.score <= cfg.max && exp.score - best.score <= room + 1e-9;
+  const ok = !!exp && exp.score <= cfg.max && exp.score - best.score <= cfg.slack + 1e-9;
   return { status: ok ? 'ok' : 'wrong', ok, best: best.ch, bestScore: best.score, expScore: exp ? exp.score : null, scores, strokes: ink.length, top, bottom };
 }
 
