@@ -22,7 +22,7 @@ try { const t = localStorage.getItem('hebrew-writing-trainer.theme.v1'); if (t =
   --hl-bg: #000000; --hl-text: #ffffff;
   --bad: #9a0000; --ok: #000000;
   --guide: #9a9a9a; --guide-strong: #000000; --ghost: #c8c8c8; --outline: #d2d2d2; --ink: #000000;
-  --fs: 28px; --fs-big: 40px; --tap: 48px;
+  --fs: 28px; --fs-big: 40px; --tap: 48px; --text-rows: 2; --ink-rows: 2;
   --series-1: #000000; --series-2: #555555; --grid: #d0d0d0;
 }
 /* Dark colours, twice: for "Automatic" on a dark device, and for the Dark choice. Keep both lists the same. */
@@ -120,7 +120,7 @@ body {
 .lock-ico { display: inline-flex; color: var(--subtle); }
 .field {
   position: relative; display: block; width: 100%; flex: none;
-  min-height: calc(var(--fs-big) * 1.35 + 16px); max-height: calc(var(--fs-big) * 1.35 * 2 + 16px); overflow-y: auto;
+  height: calc(var(--fs-big) * 1.35 * var(--text-rows) + 16px); overflow-y: auto;   /* fixed, so the pad below keeps its size */
   padding: 6px 14px; border: 2px solid var(--strong); border-radius: 10px; background: var(--panel);
   font-family: "Noto Sans Hebrew", "Segoe UI", Arial, sans-serif;
   font-size: var(--fs); line-height: calc(var(--fs-big) * 1.35);
@@ -138,7 +138,7 @@ body {
 /* your handwriting so far: one small drawing per letter, right to left */
 .written {
   flex: none; display: flex; flex-wrap: wrap; align-content: flex-start; align-items: flex-end; direction: rtl; gap: 0 2px;
-  min-height: calc(var(--wh) + 10px); max-height: calc(var(--wh) * 2 + 14px); overflow-y: auto;
+  height: calc(var(--wh) * var(--ink-rows) + 14px); overflow-y: auto;   /* fixed: a second row of letters must not shrink the pad */
   padding: 4px 10px; border: 2px solid var(--strong); border-radius: 10px; --wh: calc(var(--fs) * 2.4);
 }
 .written .wl { height: var(--wh); width: auto; display: block; flex: none; }
@@ -166,9 +166,11 @@ body {
 .stage { flex: 1 1 0; min-height: 0; position: relative; container-type: size; display: flex; align-items: center; justify-content: center; }
 .frame { --fa: 1.33; position: relative; width: min(100cqw, 100cqh * var(--fa)); height: min(100cqh, 100cqw / var(--fa)); }
 .frame > svg, .frame > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.pad-frame { border: 2px solid var(--strong); border-radius: 8px; touch-action: none; user-select: none; -webkit-user-select: none; cursor: crosshair; background: var(--panel); }
+.pad-frame { width: 100%; height: 100%; border: 2px solid var(--strong); border-radius: 8px; touch-action: none; user-select: none; -webkit-user-select: none; cursor: crosshair; background: var(--panel); }
 .pad-frame canvas { touch-action: none; }
-.result { flex: none; min-height: 52px; display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; justify-content: center; text-align: center; font-size: 16px; }
+/* A row of its own with a fixed height: a longer message must never take room from the writing pad. */
+.result { flex: none; height: 52px; overflow-y: auto; display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; justify-content: center; text-align: center; font-size: 16px; }
+.result .btn { white-space: nowrap; }
 .result .msg { font-weight: 650; }
 .result .msg.ok::before { content: "\2713  "; font-weight: 900; }
 .result .msg.bad { color: var(--bad); }
@@ -193,7 +195,7 @@ body {
 .p-compare path { fill: none; stroke: var(--text); stroke-width: 3; stroke-dasharray: 7 6; stroke-linecap: round; stroke-linejoin: round; }
 .p-mark { font: 900 44px system-ui, Arial, sans-serif; fill: var(--text); text-anchor: end; }
 @container (max-width: 470px) { .panel-head .btn .lbl { display: none; } .panel-head .btn { padding: 8px 12px; } }
-@container (max-width: 330px) { .panel-head .letter-id .name { display: none; } }
+@container (max-width: 340px) { .panel-head .letter-id .name, .panel-head .panel-title { display: none; } .panel-head { flex-wrap: nowrap; } }
 /* ---------- letter boxes (word by word / whole text) ---------- */
 .sheet-stage { container-type: normal; display: block; }
 .sheet { position: relative; touch-action: none; user-select: none; -webkit-user-select: none; cursor: crosshair; }
@@ -211,6 +213,8 @@ body {
 .page-nav[hidden] { display: none; }
 .word-meaning { flex: none; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 4px 12px; font-size: 16px; padding: 2px 6px; border-bottom: 1px solid var(--border); }
 .word-meaning[hidden] { display: none; }
+.meaning-row .word-meaning { display: flex; height: 34px; overflow: hidden; }   /* kept free, so the pad does not jump when a translation comes or goes */
+.meaning-row .word-meaning[hidden] { display: flex !important; visibility: hidden; }
 .word-meaning .wm-word { font-family: "Noto Sans Hebrew", "Segoe UI", Arial, sans-serif; font-weight: 700; font-size: 20px; }
 .word-meaning .wt-en { font-weight: 700; }
 .word-meaning .wt-src, .word-meaning .wt-pre { color: var(--subtle); font-size: 13px; }
@@ -245,13 +249,21 @@ body {
   .hide-model .work { grid-template-rows: 1fr; }
 }
 
+/* Low screens: one row of text and one row of handwriting, the rest of the height goes to the writing pad. */
+@media (max-height: 900px) {
+  :root { --text-rows: 1; --ink-rows: 1; }
+  #strokeCount { display: none; }
+}
+@media (max-width: 720px) { .result { font-size: 14px; gap: 4px 8px; } .result .btn.small { padding: 4px 10px; font-size: 14px; } .result .mini { height: 38px; } }
+@media (max-width: 560px) { .result { height: 88px; } }
+
 /* bottom controls */
 .controls { flex: none; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 14px; padding-top: 2px; }
 .ctl-group { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .timer-value { font-size: 22px; font-weight: 750; min-width: 3.2em; display: inline-block; font-variant-numeric: tabular-nums; }
 @media (max-width: 760px) { .controls .chip-btn { padding: 6px 12px; } .live { gap: 10px; font-size: 14px; } }
 .live { display: flex; gap: 14px; color: var(--subtle); font-size: 15px; flex-wrap: wrap; }
-.live b { color: var(--text); font-weight: 750; font-variant-numeric: tabular-nums; }
+.live b { display: inline-block; min-width: 1.3em; text-align: right; color: var(--text); font-weight: 750; font-variant-numeric: tabular-nums; }
 .hide-timer #timerBlock, .hide-timer #pauseBtn, .hide-stats #liveStats { display: none; }
 
 /* overlays over the practice area */
@@ -519,9 +531,9 @@ output { min-width: 4.5em; font-variant-numeric: tabular-nums; color: var(--subt
             <span id="pageInfo"></span>
             <button type="button" class="btn" id="pageNext" title="Next page">Next &rsaquo;</button>
           </div>
-          <div id="result" class="result" role="status" aria-live="polite"></div>
         </div>
       </div>
+      <div id="result" class="result" role="status" aria-live="polite"></div>
 
       <div class="controls">
         <div class="ctl-group">
@@ -1063,13 +1075,19 @@ const PRINT_STROKES = {
 const SCRIPTS = { cursive: CURSIVE_STROKES, print: PRINT_STROKES };
 /* ================= letter geometry ================= */
 /* The writing frame, in letter units (top line y=0, baseline y=100). Every letter is centred in it horizontally.
-   Its height follows the current letter: the body between the lines, plus room above or below only where the letter needs it. */
+   The box on the screen always fills its panel and never changes size; FRAME is the part of the letter plane it shows. */
 const FRAME_W = 240;
 const FRAME = { x0: 0, x1: FRAME_W, y0: -40, y1: 140 };
-/* Writing pad: room around the letter to write a little bigger or off-centre; narrow letters get a narrower pad, so it can grow taller. */
-function frameFor(ch) {
+/* The room a letter needs on the pad: the letter itself, plus space to write it a little bigger or off-centre. */
+function letterRoom(ch) {
   const L = LETTERS[ch], w = L ? Math.min(FRAME_W, Math.max(170, Math.ceil(L.w + 80))) : FRAME_W;
   return { x0: (FRAME_W - w) / 2, x1: (FRAME_W + w) / 2, y0: L ? Math.min(-30, Math.floor(L.top - 30)) : -30, y1: L ? Math.max(130, Math.ceil(L.bottom + 30)) : 130 };
+}
+/* That room, widened or heightened to the shape of the box (width x height in pixels), so the letter is as big as the box allows. */
+function padFrameFor(ch, width, height) {
+  const R = letterRoom(ch), k = Math.min(width / (R.x1 - R.x0), height / (R.y1 - R.y0));
+  const dx = (width / k - (R.x1 - R.x0)) / 2, dy = (height / k - (R.y1 - R.y0)) / 2;
+  return { x0: R.x0 - dx, x1: R.x1 + dx, y0: R.y0 - dy, y1: R.y1 + dy };
 }
 /* "How to write it": cropped close around the letter (room for the numbered start dots), so the letter fills the box. */
 function modelFrameFor(ch) {
@@ -1092,7 +1110,7 @@ function buildLetters(script) {
   const strokes = flat.map(f => { const s = []; for (let i = 0; i < f.length; i += 2) s.push([f[i], f[i + 1]]); return s; });
   let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
   for (const s of strokes) for (const [x, y] of s) { minX = Math.min(minX, x); maxX = Math.max(maxX, x); minY = Math.min(minY, y); maxY = Math.max(maxY, y); }
-  const dx = FRAME.x0 + (FRAME_W - (maxX - minX)) / 2 - minX;
+  const dx = (FRAME_W - (maxX - minX)) / 2 - minX;
   const S = strokes.map(s => s.map(([x, y]) => [x + dx, y]));
   LETTERS[ch] = { ch, strokes: S, lens: S.map(polyLength), top: minY, bottom: maxY, w: maxX - minX, cloud: null };
   }
@@ -2377,6 +2395,7 @@ function displayTip(w, parts, waiting) {
 /* Positions the tooltip above its word (below it when there is no room). Returns false if the word is out of view. */
 function placeWordTip() {
   const wd = state.words[wordTipWord];
+  if (!origEl.getClientRects().length) return false;      // Zoom hides the text
   if (!wd || !origSpans[wd.start] || !origSpans[wd.end - 1]) return false;
   const a = origSpans[wd.start].getBoundingClientRect(), b = origSpans[wd.end - 1].getBoundingClientRect();
   const box = origEl.getBoundingClientRect();
@@ -2950,15 +2969,12 @@ function drawGuides(svg, F = FRAME) {
   for (const { y, kind } of GUIDES) if (y > F.y0 && y < F.y1) g.append(svgEl('line', { x1: F.x0, x2: F.x1, y1: y, y2: y, class: 'g-guide ' + kind }));
   svg.append(g);
 }
-/* The pad and the model each get a frame that fits the current letter. */
-function setFrame(ch) {
-  Object.assign(FRAME, frameFor(ch));
+/* "How to write it" gets a frame that fits the current letter. (The pad fits the letter into its own fixed box, see Pad.layout.) */
+function setModelFrame(ch) {
   Object.assign(MFRAME, modelFrameFor(ch));
-  for (const [F, svgId, boxId] of [[FRAME, 'padSvg', 'padFrame'], [MFRAME, 'modelSvg', 'modelFrame']]) {
-    const w = F.x1 - F.x0, h = F.y1 - F.y0;
-    $(svgId).setAttribute('viewBox', `${F.x0.toFixed(1)} ${F.y0} ${w.toFixed(1)} ${h}`);
-    $(boxId).style.setProperty('--fa', (w / h).toFixed(4));
-  }
+  const F = MFRAME, w = F.x1 - F.x0, h = F.y1 - F.y0;
+  $('modelSvg').setAttribute('viewBox', `${F.x0.toFixed(1)} ${F.y0} ${w.toFixed(1)} ${h}`);
+  $('modelFrame').style.setProperty('--fa', (w / h).toFixed(4));
 }
 /* A small picture of strokes (a model letter or your own ink), cropped to its width, with the guide lines' height. */
 function inkSvg(strokes, cls, width) {
@@ -3078,7 +3094,7 @@ const INK_W = { thin: 5.5, medium: 8.5, thick: 12.5 };
 const Pad = (() => {
   const frame = $('padFrame'), svg = $('padSvg'), canvas = $('padInk'), ctx = canvas.getContext('2d');
   let strokes = [], cur = null, activeId = null, penSeen = false, rect = null, scale = 1, dpr = 1;
-  let outlineCh = null, compareCh = null, mark = null, enabled = true;
+  let letter = null, outlineCh = null, compareCh = null, mark = null, enabled = true;
   function renderSvg() {
     svg.replaceChildren();
     drawGuides(svg);
@@ -3103,8 +3119,14 @@ const Pad = (() => {
     if (mark) { const t = svgEl('text', { x: FRAME.x1 - 8, y: FRAME.y0 + 44, class: 'p-mark' }); t.textContent = mark; svg.append(t); }
   }
   function layout() {
-    const r = frame.getBoundingClientRect();
+    const r = canvas.getBoundingClientRect();
     if (!r.width || !r.height) return;
+    const F = padFrameFor(letter, r.width, r.height);
+    if (['x0', 'x1', 'y0', 'y1'].some(k => F[k] !== FRAME[k])) {
+      Object.assign(FRAME, F);
+      svg.setAttribute('viewBox', `${F.x0} ${F.y0} ${F.x1 - F.x0} ${F.y1 - F.y0}`);
+      renderSvg();
+    }
     rect = r; scale = r.width / (FRAME.x1 - FRAME.x0); dpr = window.devicePixelRatio || 1;
     const w = Math.round(r.width * dpr), h = Math.round(r.height * dpr);
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
@@ -3172,6 +3194,7 @@ const Pad = (() => {
     count: () => strokes.length,
     strokes: () => strokes.map(s => s.map(p => [p[0], p[1]])),
     setStrokes(s) { strokes = s.map(st => st.map(p => [p[0], p[1], null])); redraw(); },
+    setLetter(c) { letter = c; layout(); },
     setOutline(c) { outlineCh = c; renderSvg(); },
     setCompare(c) { compareCh = c; renderSvg(); },
     setMark(m) { mark = m; renderSvg(); },
@@ -3219,8 +3242,8 @@ const Flow = {
     if (multiUnit()) { Sheet.begin(opts); return; }
     this.phase = 'write'; this.wrongInfo = null;
     const ch = expectedLetter();
-    setFrame(ch);
-    Pad.layout();
+    setModelFrame(ch);
+    Pad.setLetter(ch);
     Pad.clear(); Pad.setCompare(null); Pad.setMark(null);
     Pad.setOutline(ch && settings.showOutline ? ch : null);
     Model.show(ch, !opts.silent && settings.autoPlay && !modelHidden());
@@ -3492,7 +3515,9 @@ function loadGenerated() {
   setOriginalText(state.mode === 'alpha' ? ALPHABET_TEXT : generateText());
   restart();
 }
+function updateMeaningRow() { document.body.classList.toggle('meaning-row', settings.zoom && settings.showTranslation && state.mode !== 'alpha'); }
 function updateModeUI() {
+  updateMeaningRow();
   const manual = state.mode === 'manual';
   for (const b of document.querySelectorAll('.seg-btn')) {
     const on = b.dataset.mode === state.mode;
@@ -3740,7 +3765,7 @@ const Sheet = (() => {
     updateOriginal();
     if (!changed || f < 0) return;
     const c = cells[f];
-    setFrame(c.ch);
+    setModelFrame(c.ch);
     Model.show(c.ch, !opts.silent && settings.autoPlay && !modelHidden());
     $('strokeCount').textContent = `${strokeWord(LETTERS[c.ch].strokes.length)}. Numbered dots show where each stroke starts.`;
     // say the letter's name when its box comes up (after the pen lifts, so it does not talk over a stroke)
@@ -4257,6 +4282,7 @@ function applySettings(key) {
   const b = document.body.classList;
   b.toggle('hide-model', modelHidden());
   b.toggle('zoomed', settings.zoom);
+  updateMeaningRow();
   $('outlineBtn').setAttribute('aria-pressed', settings.showOutline ? 'true' : 'false');
   $('zoomBtn').setAttribute('aria-pressed', settings.zoom ? 'true' : 'false');
   $('zoomIcon').setAttribute('href', settings.zoom ? '#i-zoom-out' : '#i-zoom-in');
