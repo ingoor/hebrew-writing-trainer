@@ -421,6 +421,7 @@ output { min-width: 4.5em; font-variant-numeric: tabular-nums; color: var(--subt
 .btn-col { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 4px 0; }
 .dlg-actions { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .credit { font-size: 12.5px; color: var(--subtle); margin: 0 0 14px; }
+.sync-link { width: 100%; box-sizing: border-box; min-height: 44px; padding: 8px 10px; font: inherit; color: var(--text); background: var(--panel); border: 2px solid var(--border); border-radius: 6px; }
 </style>
 </head>
 <body>
@@ -832,6 +833,22 @@ output { min-width: 4.5em; font-variant-numeric: tabular-nums; color: var(--subt
     </fieldset>
 
     <fieldset>
+      <legend>Sync between devices</legend>
+      <p class="note" id="syncStatus" role="status"></p>
+      <div class="btn-col" id="syncOff">
+        <input type="text" id="syncLink" class="sync-link" placeholder="Paste the connection link here" aria-label="Connection link" autocomplete="off" spellcheck="false">
+        <button type="button" class="btn" id="syncConnectBtn">Connect</button>
+      </div>
+      <div class="btn-col" id="syncOn" hidden>
+        <button type="button" class="btn" id="syncNowBtn">Sync now</button>
+        <button type="button" class="btn" id="syncOpenBtn">Open the Google Sheet</button>
+        <button type="button" class="btn" id="syncCopyBtn">Copy link for another device</button>
+        <button type="button" class="btn" id="syncOffBtn">Disconnect this device</button>
+      </div>
+      <p class="note">Statistics, progress and badges of Cursive and Print are combined in your own Google Sheet. Settings stay on each device. Keep the link private. How to set it up: <a href="https://github.com/ingoor/hebrew-writing-trainer/tree/main/google-sheet" target="_blank" rel="noopener">instructions</a>.</p>
+    </fieldset>
+
+    <fieldset>
       <legend>Back up and move progress</legend>
       <div class="btn-col">
         <button type="button" class="btn" id="exportDataBtn">Export all progress and settings to a file</button>
@@ -872,7 +889,7 @@ const timerEl = $('timer'), pauseBtn = $('pauseBtn');
 const voiceSelect = $('voiceSelect'), voiceHelp = $('voiceHelp'), voiceNotice = $('voiceNotice');
 
 /* ================= settings ================= */
-const APP_VERSION = 'v7';       // shown in Settings; keep it the same as VERSION in sw.js
+const APP_VERSION = 'v8';       // shown in Settings; keep it the same as VERSION in sw.js
 const STORAGE_KEY = 'hebrew-writing-trainer.settings.v1';
 const SIZE_MIN = 40;            // writing size in percent of the largest size that fits
 const DEFAULTS = Object.freeze({
@@ -1351,8 +1368,8 @@ function updateStats() {
 /* ================= saved sessions ("letters typed wrongly") ================= */
 /* One session = one text. Each saved session: { t, mode, att: {char: tries}, miss: {char: {n, inst: {typed char: n}}} } */
 /* Cursive and Print keep separate statistics, progress and badges. */
-const sessKey = () => currentScript === 'print' ? 'hebrew-writing-trainer.print.sessions.v1' : 'hebrew-writing-trainer.sessions.v1';
-const MAX_SESSIONS = 1000;                     // older sessions are merged into one "archive" total
+const sessKey = (sc = currentScript) => sc === 'print' ? 'hebrew-writing-trainer.print.sessions.v1' : 'hebrew-writing-trainer.sessions.v1';
+const MAX_SESSIONS = 3000;                     // older sessions are merged into one "archive" total
 const emptyAgg = () => ({ att: {}, miss: {}, count: 0 });
 function validSession(s) { return s && typeof s === 'object' && s.att && typeof s.att === 'object' && s.miss && typeof s.miss === 'object'; }
 function validProg(p) { return p && typeof p === 'object' && typeof p.t === 'number' && typeof p.k === 'number' && typeof p.e === 'number'; }
@@ -1360,10 +1377,10 @@ const sumAtt = s => Object.values(s.att || {}).reduce((a, n) => a + (n || 0), 0)
 const sumMiss = s => Object.values(s.miss || {}).reduce((a, m) => a + ((m && m.n) || 0), 0);
 /* store = { sessions: letter statistics per session, archive, progress: one summary per session, badges: {id: earned time} }
    progress entry: { t: start, last: last keystroke, k: letters typed, e: wrong, ms: active typing time, done, run: longest run without mistake, len, mode } */
-function loadStore() {
+function loadStore(sc = currentScript) {
   const st = { sessions: [], archive: emptyAgg(), progress: null, badges: {} };
   try {
-    const o = JSON.parse(localStorage.getItem(sessKey()) || 'null');
+    const o = JSON.parse(localStorage.getItem(sessKey(sc)) || 'null');
     if (o && Array.isArray(o.sessions)) {
       st.sessions = o.sessions.filter(validSession);
       if (validSession(o.archive)) st.archive = o.archive;
@@ -1380,7 +1397,7 @@ let store = loadStore();
 let saveTimer = 0;
 let importingData = false; // set while a backup is restored, so the old data is not written back on reload
 function saveStore(now) {
-  const write = () => { saveTimer = 0; if (importingData) return; try { localStorage.setItem(sessKey(), JSON.stringify(store)); } catch (_) { /* storage full or blocked */ } };
+  const write = () => { saveTimer = 0; if (importingData) return; Sync.note(); try { localStorage.setItem(sessKey(), JSON.stringify(store)); } catch (_) { /* storage full or blocked */ } };
   if (now) { clearTimeout(saveTimer); write(); }
   else if (!saveTimer) saveTimer = setTimeout(write, 800);
 }
@@ -1458,6 +1475,7 @@ function resetCurrentSessionStats() {
   const s = state.session, i = store.sessions.indexOf(s);
   if (i >= 0) store.sessions.splice(i, 1);
   s.att = {}; s.miss = {};
+  if (state.sessionSaved) Sync.dropSession(s);
   state.sessionSaved = false;
   state.missedDirty = true;
   saveStore(true);
@@ -1466,6 +1484,7 @@ function resetCurrentSessionStats() {
 }
 function resetAllStats() {
   store.sessions = []; store.archive = emptyAgg();
+  state.session.t = Sync.reset('s') + 1;       // what is written from now on belongs to the time after the reset
   state.session.att = {}; state.session.miss = {};
   state.sessionSaved = false;
   state.missedDirty = true;
@@ -1476,6 +1495,7 @@ function resetAllStats() {
 function resetAllProgress() {
   store.progress = []; store.badges = {};
   state.prog = newProgEntry();
+  state.prog.t = Sync.reset('p') + 1;
   state.progSaved = false; state.curRun = 0; state.sessMsBase = -elapsed();
   saveStore(true);
   renderProgress({ silent: true });
@@ -2569,7 +2589,7 @@ function renderProgress(opts = {}) {
   const F = progressFacts();
   // badges first, so this render already shows them
   const fresh = [];
-  for (const b of BADGES) if (!store.badges[b.id] && b.test(F)) { store.badges[b.id] = Date.now(); fresh.push(b); }
+  for (const b of BADGES) if (!store.badges[b.id] && b.test(F)) { store.badges[b.id] = Date.now(); fresh.push(b); Sync.badge(b.id); }
   if (fresh.length) saveStore();
   const goalJust = F.goal.reached && state.goalWasReached === false;
   state.goalWasReached = F.goal.reached;
@@ -3464,6 +3484,7 @@ function afterChange() {
     state.prog.done = true;
     saveStore(true);
     const res = renderProgress({ silent: true });
+    Sync.soon(3000);
     if (res.goalJust) feedback.push('✅ Daily goal reached!');
     if (res.fresh.length) feedback.push('\u{1F3C5} Badge earned: ' + res.fresh.map(b => b.name).join(', '));
     Model.stop();
@@ -4358,12 +4379,12 @@ $('resetSettingsBtn').addEventListener('click', () => {
   hint('Settings reset to defaults.');
 });
 $('resetAllStatsBtn').addEventListener('click', () => {
-  if (!window.confirm(`Delete the “Letters written wrongly” statistics of all ${scriptName()} sessions? This cannot be undone.`)) return;
+  if (!window.confirm(`Delete the “Letters written wrongly” statistics of all ${scriptName()} sessions${Sync.on() ? ' on all synced devices and in the Google Sheet' : ''}? This cannot be undone.`)) return;
   resetAllStats();
   hint(`All ${scriptName()} wrongly written letter statistics were deleted.`);
 });
 $('resetProgressBtn').addEventListener('click', () => {
-  if (!window.confirm(`Delete all ${scriptName()} progress (rating, graph, records, streak, badges and totals)? This cannot be undone. The letter statistics are kept.`)) return;
+  if (!window.confirm(`Delete all ${scriptName()} progress (rating, graph, records, streak, badges and totals)${Sync.on() ? ' on all synced devices and in the Google Sheet' : ''}? This cannot be undone. The letter statistics are kept.`)) return;
   resetAllProgress();
   hint(`All ${scriptName()} progress was deleted.`);
 });
@@ -4373,6 +4394,247 @@ $('resetCurStatsBtn').addEventListener('click', () => {
 });
 $('testVoiceBtn').addEventListener('click', () => Speech.say('שָׁלוֹם! זֶה מִבְחַן קוֹל.'));
 dlg.addEventListener('close', () => { if (currentTab === 'practice' && Model.letter) Model.showStatic(); });
+
+/* ================= sync between devices through a Google Sheet ================= */
+/* The script of the sheet and its set-up are in the folder google-sheet of the repo. Every text (p), its letter statistics (s),
+   every badge (b) and every reset (r) is one item. Changed items are sent; the answer holds what changed on other devices.
+   Kept in the browser: z = { id, key: the connection, uid, since: the state of the sheet known here, dirty: { item: {u: changed, x: deleted} },
+   resets: { reset: time already applied }, at, url, err }. The app works fully without a connection. */
+const SYNC_KEY = 'hebrew-writing-trainer.sync.v1', DEVICE_KEY = 'hebrew-writing-trainer.device.v1';
+const Sync = (() => {
+  const LINK = /#sync=([\w-]{20,200})\.(\w{16,100})\s*$/, SCRIPTS = ['cursive', 'print'], CHUNK = 400;
+  const EVERY = 60000;                         // while writing, changes are sent once a minute
+  let z = null, timer = 0, due = 0, running = false, fails = 0, offer = null;
+  let sig = { s: '', p: '' };
+  try { const o = JSON.parse(localStorage.getItem(SYNC_KEY) || 'null'); if (o && o.id && o.key) z = { dirty: {}, resets: {}, since: 0, ...o }; } catch (_) { /* unreadable: not connected */ }
+  const keep = () => { try { if (z) localStorage.setItem(SYNC_KEY, JSON.stringify(z)); } catch (_) { /* storage full or blocked */ } };
+  const on = () => !!z;
+  function device() {
+    let d = ''; try { d = localStorage.getItem(DEVICE_KEY) || ''; } catch (_) { /* ignore */ }
+    if (!d) {
+      const ua = navigator.userAgent, os = (/Android|iPhone|iPad|Windows|CrOS|Mac|Linux/.exec(ua) || ['Device'])[0];
+      d = os + '-' + Math.random().toString(36).slice(2, 6);
+      try { localStorage.setItem(DEVICE_KEY, d); } catch (_) { /* ignore */ }
+    }
+    return d;
+  }
+
+  /* ---------- noticing changes ---------- */
+  const mark = (id, u, x) => { if (z) z.dirty[id] = x ? { u, x: 1 } : { u }; };
+  const bare = o => JSON.stringify({ ...o, u: 0 });
+  /* Called just before the store is saved: the current text and its letter statistics are the only ones that change. */
+  function note() {
+    let any = false;
+    for (const [y, o, saved] of [['s', state.session, state.sessionSaved], ['p', state.prog, state.progSaved]]) {
+      if (!o || !saved) { sig[y] = ''; continue; }
+      const now = bare(o);
+      if (now === sig[y]) continue;
+      sig[y] = now; any = true;
+      o.u = Math.max(Date.now(), (o.u || 0) + 1);
+      mark(`${y}|${currentScript}|${o.t}`, o.u);
+    }
+    if (any && z) { keep(); soon(EVERY); }
+  }
+  function badge(id) { if (!z) return; mark(`b|${currentScript}|${id}`, store.badges[id]); keep(); soon(EVERY); }
+  function dropSession(s) { sig.s = ''; if (!z) return; mark(`s|${currentScript}|${s.t}`, Math.max(Date.now(), (s.u || 0) + 1), true); keep(); soon(3000); }
+  /* kind 's': letter statistics, 'p': progress and badges. Returns the time of the reset. */
+  function reset(kind) {
+    const at = Date.now();
+    sig = { s: '', p: '' };
+    if (!z) return at;
+    for (const id of Object.keys(z.dirty)) {
+      const [y, c] = id.split('|');
+      if (c === currentScript && (kind === 's' ? y === 's' : y === 'p' || y === 'b')) delete z.dirty[id];
+    }
+    const id = `r|${currentScript}|${kind}`;
+    mark(id, at); z.resets[id] = at;
+    keep(); soon(500);
+    return at;
+  }
+  function markAll() {
+    for (const c of SCRIPTS) {
+      const st = c === currentScript ? store : loadStore(c);
+      for (const s of st.sessions) if (s.t > 0) mark(`s|${c}|${s.t}`, s.u || 0);
+      for (const p of st.progress) if (p.t > 0) mark(`p|${c}|${p.t}`, p.u || 0);
+      for (const [b, t] of Object.entries(st.badges)) if (t > 0) mark(`b|${c}|${b}`, t);
+    }
+  }
+  function sendAllAgain() { if (z) { z.since = 0; z.resets = {}; z.all = 1; keep(); } }
+
+  /* ---------- sending and receiving ---------- */
+  function collect() {
+    const ids = Object.keys(z.dirty).sort((a, b) => (b[0] === 'r') - (a[0] === 'r')).slice(0, CHUNK), items = [], sent = {}, maps = {};
+    const find = (y, c, t) => {
+      const k = y + c;
+      if (!maps[k]) { const st = c === currentScript ? store : loadStore(c); maps[k] = new Map((y === 's' ? st.sessions : st.progress).map(o => [String(o.t), o])); }
+      return maps[k].get(t);
+    };
+    for (const id of ids) {
+      const [y, c, i] = id.split('|'), d = z.dirty[id];
+      let v;
+      if (y === 'r') v = { t: d.u };
+      else if (y === 'b') { const b = BADGES.find(q => q.id === i); v = { t: d.u, n: b ? b.name : i }; }
+      else if (d.x) v = null;
+      else { const o = find(y, c, i); if (!o) { delete z.dirty[id]; continue; } v = { ...o }; delete v.u; }
+      sent[id] = d.u;
+      items.push({ y, c, i, u: d.u, v });
+    }
+    return { items, sent };
+  }
+  const waiting = () => (z ? Object.keys(z.dirty).length : 0);
+
+  async function run(leaving) {
+    if (!z || running) return;
+    clearTimeout(timer); timer = 0;
+    running = true; paint();
+    const mine = z;
+    let more = false;
+    try {
+      if (z.all) { markAll(); delete z.all; }
+      const { items, sent } = collect();
+      const body = JSON.stringify({ key: z.key, dev: device(), uid: z.uid, since: z.since, items });
+      const stop = new AbortController(), limit = setTimeout(() => stop.abort(), 60000);
+      let a;
+      try {
+        // plain text keeps this a "simple" request, which Apps Script needs
+        const res = await fetch(`https://script.google.com/macros/s/${z.id}/exec`, { method: 'POST', body, signal: stop.signal, credentials: 'omit',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' }, keepalive: !!leaving && body.length < 20000 });
+        a = await res.json();
+      } catch (_) { throw new Error(navigator.onLine === false ? 'No internet connection. Changes are sent later.' : 'The Google Sheet did not answer. The app tries again later.'); }
+      finally { clearTimeout(limit); }
+      if (z !== mine) return;                  // disconnected in the meantime
+      if (!a || !a.ok) throw new Error(a && a.error === 'key' ? 'The link is no longer valid. Open the current link from the Google Sheet.'
+        : a && a.error === 'busy' ? 'The Google Sheet is busy. The app tries again later.' : 'The script in the Google Sheet reported an error' + (a && a.message ? ': ' + String(a.message).slice(0, 200) : '.'));
+      for (const id of Object.keys(sent)) if (z.dirty[id] && z.dirty[id].u === sent[id]) delete z.dirty[id];
+      if (Array.isArray(a.items) && a.items.length) apply(a.items);
+      z.uid = a.uid; z.since = a.rev; z.at = Date.now(); z.err = '';
+      if (/^https:\/\/docs\.google\.com\//.test(a.url)) z.url = a.url;
+      fails = 0;
+      more = Object.keys(sent).length >= CHUNK;
+    } catch (e) { if (z === mine) { z.err = e.message; fails++; } }
+    finally {
+      running = false;
+      keep(); paint();
+      if (z) {
+        if (more) soon(200);
+        else if (z.err) soon(Math.min(10, fails) * 60000);
+        else if (waiting()) soon(EVERY);
+      }
+    }
+  }
+  function soon(ms) {
+    if (!z) return;
+    if (running) { setTimeout(() => soon(ms), 1000); return; }
+    const t = Date.now() + ms;
+    if (timer && due <= t) return;             // an earlier sync is already planned
+    clearTimeout(timer); due = t;
+    timer = setTimeout(() => { timer = 0; run(); }, ms);
+  }
+
+  /* Puts the items of other devices into the data saved here. */
+  function apply(items) {
+    for (const c of SCRIPTS) {
+      const list = items.filter(it => it && it.c === c);
+      if (!list.length) continue;
+      const here = c === currentScript, st = here ? store : loadStore(c);
+      for (const it of list) if (it.y === 'r' && it.v && it.v.t > (z.resets[`r|${c}|${it.i}`] || 0)) {
+        const at = it.v.t;
+        z.resets[`r|${c}|${it.i}`] = at;
+        for (const id of Object.keys(z.dirty)) {
+          const [y, cc, i] = id.split('|');
+          if (cc === c && (it.i === 's' ? y === 's' && +i <= at : (y === 'p' && +i <= at) || (y === 'b' && z.dirty[id].u <= at))) delete z.dirty[id];
+        }
+        if (it.i === 's') {
+          st.sessions = st.sessions.filter(s => s.t > at); st.archive = emptyAgg();
+          if (here && state.session && state.session.t <= at) { Object.assign(state.session, { t: Math.max(Date.now(), at + 1), att: {}, miss: {} }); state.sessionSaved = false; sig.s = ''; }
+        } else if (it.i === 'p') {
+          st.progress = st.progress.filter(p => p.t > at);
+          for (const b of Object.keys(st.badges)) if (st.badges[b] <= at) delete st.badges[b];
+          if (here && state.prog && state.prog.t <= at) {
+            state.prog = newProgEntry(); state.prog.t = Math.max(state.prog.t, at + 1);
+            state.progSaved = false; state.curRun = 0; state.sessMsBase = -elapsed(); sig.p = '';
+          }
+        }
+      }
+      st.sessions = mergeList(st.sessions, list.filter(it => it.y === 's'), here && state.session, validSession, sumAtt, MAX_SESSIONS);
+      while (st.sessions.length > MAX_SESSIONS) { mergeInto(st.archive, st.sessions.shift()); st.archive.count++; }
+      st.progress = mergeList(st.progress, list.filter(it => it.y === 'p'), here && state.prog, validProg, p => p.k, MAX_PROGRESS).slice(-MAX_PROGRESS);
+      for (const it of list) if (it.y === 'b' && it.v && it.v.t > 0 && BADGES.some(b => b.id === it.i)) st.badges[it.i] = Math.min(it.v.t, st.badges[it.i] || Infinity);
+      try { localStorage.setItem(sessKey(c), JSON.stringify(st)); } catch (_) { /* storage full or blocked */ }
+    }
+    state.missedDirty = true;
+    renderMissed();
+    renderProgress({ silent: true });
+    if (currentTab === 'stats') renderHeatGrid();
+  }
+  function mergeList(mine, items, current, valid, size, max) {
+    const byT = new Map(mine.map(o => [o.t, o])), oldest = mine.length >= max ? mine[0].t : 0;   // older ones are already in the archive
+    for (const it of items) {
+      const t = +it.i, had = byT.get(t), v = it.v;
+      if (current && current.t === t) continue;            // the text that is being written here
+      if (v === null) { if (had && it.u > (had.u || 0)) byT.delete(t); continue; }
+      if (!valid(v) || v.t !== t || t < oldest) continue;
+      if (!had || it.u > (had.u || 0) || (it.u === (had.u || 0) && size(v) > size(had))) byT.set(t, { ...v, u: it.u });
+    }
+    return [...byT.values()].sort((a, b) => a.t - b.t);
+  }
+
+  /* ---------- connecting ---------- */
+  function connect(link) {
+    const m = LINK.exec(String(link).trim());
+    if (!m) { const msg = 'This is not a connection link. Copy it from the tab “Connect” of your Google Sheet.'; hint(msg, true); $('syncStatus').textContent = msg; return; }
+    if (z && z.id === m[1] && z.key === m[2]) { hint('This device is already connected.'); run(); return; }
+    if (!window.confirm('Combine the statistics, progress and badges on this device with your Google Sheet, and keep them in sync?')) return;
+    z = { id: m[1], key: m[2], since: 0, dirty: {}, resets: {}, all: 1, at: 0, err: '' };
+    $('syncLink').value = '';
+    keep(); paint();
+    run().then(() => { if (z) hint(z.err || 'Connected. This device is now in sync.', !!z.err); });
+  }
+  function disconnect() {
+    if (!window.confirm('Disconnect this device? Its progress stays here and in the Google Sheet, but changes are no longer shared.')) return;
+    z = null; clearTimeout(timer); timer = 0;
+    try { localStorage.removeItem(SYNC_KEY); } catch (_) { /* ignore */ }
+    paint();
+  }
+  /* A link opened on this device: the secret leaves the address bar at once. */
+  function fromAddress() {
+    if (!LINK.test(location.hash)) return;
+    offer = location.hash;
+    history.replaceState(null, '', location.pathname + location.search);
+    setTimeout(() => { const l = offer; offer = null; connect(l); }, 300);
+  }
+  async function copyLink() {
+    if (!z) return;
+    const link = `${location.origin}${location.pathname}#sync=${z.id}.${z.key}`;
+    try { await navigator.clipboard.writeText(link); hint('Link copied. Open it on the other device and keep it private.'); }
+    catch (_) { window.prompt('Copy this link and keep it private:', link); }
+  }
+  function paint() {
+    $('syncOff').hidden = !!z; $('syncOn').hidden = !z;
+    $('syncNowBtn').disabled = running; $('syncOpenBtn').hidden = !(z && z.url);
+    const n = waiting();
+    $('syncStatus').textContent = !z ? 'Not connected. Progress is saved on this device only.'
+      : (running ? 'Syncing… ' : z.err ? z.err + ' ' : 'Connected. ') + (z.at ? `Last synced ${fmtDateTime(z.at)}.` : 'Not synced yet.') +
+        (n ? ` ${n} change${n === 1 ? '' : 's'} waiting to be sent.` : '');
+  }
+  function start() {
+    $('syncConnectBtn').addEventListener('click', () => connect($('syncLink').value));
+    $('syncNowBtn').addEventListener('click', () => { saveStore(true); run(); });
+    $('syncOpenBtn').addEventListener('click', () => window.open(z.url, '_blank', 'noopener'));
+    $('syncCopyBtn').addEventListener('click', copyLink);
+    $('syncOffBtn').addEventListener('click', disconnect);
+    $('settingsBtn').addEventListener('click', paint);
+    window.addEventListener('hashchange', fromAddress);
+    window.addEventListener('online', () => soon(1000));
+    document.addEventListener('visibilitychange', () => {
+      if (!z) return;
+      if (document.hidden) { if (waiting()) run(true); } else if (Date.now() - (z.at || 0) > EVERY) soon(500);
+    });
+    paint(); fromAddress();
+    soon(500);
+  }
+  return { on, note, badge, dropSession, reset, soon, start, sendAllAgain };
+})();
 
 /* ================= start ================= */
 let tickCount = 0;
@@ -4407,11 +4669,13 @@ if (state.mode === 'manual') { setOriginalText(''); restart(); }
 else loadGenerated();
 showTab('practice');
 state.booting = false;
+Sync.start();
 /* Export and import of everything this app keeps in localStorage. */
 const DATA_PREFIX = 'hebrew-writing-trainer.';
+const isAppData = k => k.startsWith(DATA_PREFIX) && k !== SYNC_KEY && k !== DEVICE_KEY;   // the sync link is secret and belongs to this device
 $('exportDataBtn').addEventListener('click', () => {
   const data = {};
-  for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith(DATA_PREFIX)) data[k] = localStorage.getItem(k); }
+  for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (isAppData(k)) data[k] = localStorage.getItem(k); }
   const blob = new Blob([JSON.stringify({ app: 'hebrew-writing-trainer', exported: new Date().toISOString(), data }, null, 1)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob); a.download = 'hebrew-writing-trainer-backup-' + new Date().toISOString().slice(0, 10) + '.json';
@@ -4424,11 +4688,12 @@ $('importDataFile').addEventListener('change', async e => {
   let parsed;
   try { parsed = JSON.parse(await file.text()); } catch (_) { parsed = null; }
   if (!parsed || parsed.app !== 'hebrew-writing-trainer' || typeof parsed.data !== 'object') { window.alert('This file is not a Hebrew Writing Trainer backup.'); return; }
-  const keys = Object.keys(parsed.data).filter(k => k.startsWith(DATA_PREFIX));
-  if (!window.confirm(`Replace the progress and settings saved here with the backup from ${String(parsed.exported || '').slice(0, 10) || 'the file'}? This cannot be undone.`)) return;
+  const keys = Object.keys(parsed.data).filter(isAppData);
+  if (!window.confirm(`Replace the progress and settings saved here with the backup from ${String(parsed.exported || '').slice(0, 10) || 'the file'}? This cannot be undone.${Sync.on() ? ' Afterwards it is combined with the Google Sheet; anything deleted there by a reset stays deleted.' : ''}`)) return;
   importingData = true; clearTimeout(saveTimer);
-  for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k.startsWith(DATA_PREFIX)) localStorage.removeItem(k); }
+  for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (isAppData(k)) localStorage.removeItem(k); }
   keys.forEach(k => localStorage.setItem(k, String(parsed.data[k])));
+  Sync.sendAllAgain();
   location.reload();
 });
 
