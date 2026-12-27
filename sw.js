@@ -1,12 +1,13 @@
 /* Offline support: the whole app is kept in the browser cache.
-   Change VERSION on every publish so installed copies pick up the new files. */
-const VERSION = 'v6';
+   Change VERSION on every publish (and APP_VERSION in index.html) so installed copies pick up the new files. */
+const VERSION = 'v7';
 const CACHE = 'hebrew-writing-trainer-' + VERSION;
 const FILES = ['./', './index.html', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png', './icons/apple-touch-icon.png'];
 
+/* cache: 'reload' skips the browser's own cache, which could still hold the previous version for some minutes. */
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys()

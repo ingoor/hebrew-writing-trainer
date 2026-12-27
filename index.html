@@ -840,6 +840,7 @@ output { min-width: 4.5em; font-variant-numeric: tabular-nums; color: var(--subt
       </div>
       <p class="note">The file holds Cursive and Print statistics, progress, badges and settings. Use it to move your data to another browser or address. Importing replaces the data saved here.</p>
     </fieldset>
+    <p class="note">App version: <strong id="appVersion"></strong></p>
 
     <fieldset>
       <legend>Saving</legend>
@@ -871,6 +872,7 @@ const timerEl = $('timer'), pauseBtn = $('pauseBtn');
 const voiceSelect = $('voiceSelect'), voiceHelp = $('voiceHelp'), voiceNotice = $('voiceNotice');
 
 /* ================= settings ================= */
+const APP_VERSION = 'v7';       // shown in Settings; keep it the same as VERSION in sw.js
 const STORAGE_KEY = 'hebrew-writing-trainer.settings.v1';
 const SIZE_MIN = 40;            // writing size in percent of the largest size that fits
 const DEFAULTS = Object.freeze({
@@ -1112,7 +1114,7 @@ function buildLetters(script) {
   for (const s of strokes) for (const [x, y] of s) { minX = Math.min(minX, x); maxX = Math.max(maxX, x); minY = Math.min(minY, y); maxY = Math.max(maxY, y); }
   const dx = (FRAME_W - (maxX - minX)) / 2 - minX;
   const S = strokes.map(s => s.map(([x, y]) => [x + dx, y]));
-  LETTERS[ch] = { ch, strokes: S, lens: S.map(polyLength), top: minY, bottom: maxY, w: maxX - minX, cloud: null };
+  LETTERS[ch] = { ch, strokes: S, lens: S.map(polyLength), top: minY, bottom: maxY, w: maxX - minX };
   }
 }
 buildLetters(currentScript);
@@ -1222,14 +1224,30 @@ function extentPenalty(top, bottom, L) {
   return (Math.max(0, Math.abs(top - L.top) - tol) + Math.max(0, Math.abs(bottom - L.bottom) - tol)) / 100;
 }
 const EXTENT_WEIGHT = 2.2;
+/* Handwriting varies in width and in how far the long letters reach above and below the lines. Every letter is
+   therefore compared in several forms: normal, narrow and wide, and long letters also with a short tail. */
+const VARIANT_WIDTHS = [1, 0.72, 1.3], SHORT_TAIL = 0.55, VARIANT_COST = 0.15;
+function letterVariants(L) {
+  if (L.variants) return L.variants;
+  const tails = L.top < -30 || L.bottom > 130 ? [1, SHORT_TAIL] : [1];
+  L.variants = [];
+  for (const tail of tails) for (const wide of VARIANT_WIDTHS) {
+    const bendY = y => y > 100 ? 100 + (y - 100) * tail : y < 0 ? y * tail : y;
+    L.variants.push({
+      cloud: toCloud(L.strokes.map(s => s.map(([x, y]) => [x * wide, bendY(y)]))),
+      top: bendY(L.top), bottom: bendY(L.bottom), cost: tail === 1 && wide === 1 ? 0 : VARIANT_COST
+    });
+  }
+  return L.variants;
+}
 /* Strictness: the largest distance that still counts (max), and how far the expected letter may be behind the best
    match (slack). The slack is a fixed distance, not a share of the best score: a share leaves neat writing almost no
    room, and lets a clearly different letter through when nothing matches well. strokeCost is added to every letter
    that is written with another number of strokes than the drawing (a two-stroke kuf is not a one-stroke vav). */
 const STRICTNESS = {
-  relaxed: { max: 3.2, slack: 0.7, strokeCost: 0.5 },
+  relaxed: { max: 3.2, slack: 0.6, strokeCost: 0.5 },
   normal: { max: 3.0, slack: 0.3, strokeCost: 0.5 },
-  strict: { max: 2.4, slack: 0, strokeCost: 0 }
+  strict: { max: 2.4, slack: 0, strokeCost: 0.5 }
 };
 /* Drops dots (accidental pen taps) unless the drawing has nothing else. */
 function cleanInk(strokes) {
@@ -1246,9 +1264,9 @@ function recognize(strokes, expected, strictness) {
   const cloud = toCloud(ink);
   const scores = [];
   for (const L of Object.values(LETTERS)) {
-    if (!L.cloud) L.cloud = toCloud(L.strokes);
-    const shape = greedyMatch(cloud, L.cloud);
-    scores.push({ ch: L.ch, shape, score: shape + EXTENT_WEIGHT * extentPenalty(top, bottom, L) + (L.strokes.length === ink.length ? 0 : cfg.strokeCost) });
+    let score = Infinity;
+    for (const v of letterVariants(L)) score = Math.min(score, greedyMatch(cloud, v.cloud) + EXTENT_WEIGHT * extentPenalty(top, bottom, v) + v.cost);
+    scores.push({ ch: L.ch, score: score + (L.strokes.length === ink.length ? 0 : cfg.strokeCost) });
   }
   scores.sort((a, b) => a.score - b.score);
   const best = scores[0], exp = scores.find(s => s.ch === expected);
@@ -4414,9 +4432,18 @@ $('importDataFile').addEventListener('change', async e => {
   location.reload();
 });
 
+$('appVersion').textContent = APP_VERSION;
+
 /* Offline use and installing: only when served from a web address, not from a local file. */
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+  /* A new version was installed in the background: start it at once, unless a text is already being written. */
+  const updating = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!updating) return;
+    if (!state.timer.started && !dlg.open) location.reload();
+    else hint('A new version of the app is ready. Reopen the app to use it.');
+  });
 }
 })();
 </script>
