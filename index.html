@@ -241,6 +241,12 @@ body {
   .tab { padding: 4px 6px; }
   .top-btns { gap: 4px; }
 }
+@media (min-width: 860px) and (max-width: 960px) and (orientation: landscape) {
+  .topbar { gap: 6px 5px; }
+  .mode-seg .seg-btn { padding: 6px; }
+  .top-btns { gap: 3px; }
+  .top-btns .icon-btn { width: 41px; }
+}
 /* Letter boxes are taller than wide, so side by side gives the biggest letters, also on a portrait tablet.
    Only phone-narrow screens put the model above the pad. */
 @media (max-width: 560px) and (orientation: portrait) {
@@ -421,6 +427,16 @@ output { min-width: 4.5em; font-variant-numeric: tabular-nums; color: var(--subt
 .btn-col { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 4px 0; }
 .dlg-actions { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .credit { font-size: 12.5px; color: var(--subtle); margin: 0 0 14px; }
+/* cloud button: green tick = synced, ring = syncing, red ! = the last sync failed. The sign inside tells them apart on grey e-ink screens. */
+#syncBtn { position: relative; }
+.sync-dot { position: absolute; right: 1px; bottom: 1px; width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--bg); display: grid; place-items: center;
+  font: 800 12px/1 system-ui, sans-serif; color: #ffffff; }
+#syncBtn[data-sync="off"] .sync-dot { display: none; }
+#syncBtn[data-sync="on"] .sync-dot { background: #15803d; }
+#syncBtn[data-sync="on"] .sync-dot::after { content: ""; width: 4px; height: 8px; margin-top: -2px; border: solid #ffffff; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+#syncBtn[data-sync="busy"] .sync-dot { background: var(--bg); box-shadow: inset 0 0 0 3px var(--text); }
+#syncBtn[data-sync="error"] .sync-dot { background: #b91c1c; }
+#syncBtn[data-sync="error"] .sync-dot::after { content: "!"; }
 .sync-link { width: 100%; box-sizing: border-box; min-height: 44px; padding: 8px 10px; font: inherit; color: var(--text); background: var(--panel); border: 2px solid var(--border); border-radius: 6px; }
 </style>
 </head>
@@ -441,6 +457,7 @@ output { min-width: 4.5em; font-variant-numeric: tabular-nums; color: var(--subt
   <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 3v1.500M12 19.500v1.500M3 12h1.500M19.500 12h1.500M5.600 5.600l1.100 1.100M17.300 17.300l1.100 1.100M5.600 18.400l1.100 -1.100M17.300 6.700l1.100 -1.100"/></symbol>
   <symbol id="i-moon" viewBox="0 0 24 24"><path d="M12 3h.4a7.500 7.500 0 0 0 7.900 12.500a9 9 0 1 1 -8.300 -12.500z"/></symbol>
   <symbol id="i-theme-auto" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></symbol>
+  <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M6.657 18c-2.572 0 -4.657 -2.007 -4.657 -4.483c0 -2.475 2.085 -4.482 4.657 -4.482c.393 -1.762 1.794 -3.2 3.675 -3.773c1.88 -.572 3.956 -.193 5.444 1c1.488 1.19 2.162 3.007 1.77 4.769h.99c1.913 0 3.464 1.56 3.464 3.486c0 1.927 -1.551 3.487 -3.465 3.487h-11.878"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l5 5l10 -10"/></symbol>
   <symbol id="i-replay" viewBox="0 0 24 24"><path d="M19.95 11a8 8 0 1 0 -.5 4m.5 5v-5h-5"/></symbol>
   <symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 13a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v6a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z"/><path d="M15 9a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v10a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z"/><path d="M9 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v14a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z"/></symbol>
@@ -482,6 +499,7 @@ output { min-width: 4.5em; font-variant-numeric: tabular-nums; color: var(--subt
       <button type="button" id="rotateBtn" class="icon-btn" title="Landscape" aria-label="Landscape" aria-pressed="false"><svg class="ico" aria-hidden="true"><use href="#i-rotate"/></svg></button>
       <button type="button" id="themeBtn" class="icon-btn"><svg class="ico" aria-hidden="true"><use id="themeIcon" href="#i-theme-auto"/></svg></button>
       <button type="button" id="fullBtn" class="icon-btn" title="Full screen" aria-label="Full screen"><svg class="ico" aria-hidden="true"><use href="#i-full"/></svg></button>
+      <button type="button" id="syncBtn" class="icon-btn" data-sync="off"><svg class="ico" aria-hidden="true"><use href="#i-cloud"/></svg><span class="sync-dot" aria-hidden="true"></span></button>
       <button type="button" id="settingsBtn" class="icon-btn" title="Settings" aria-label="Settings"><svg class="ico" aria-hidden="true"><use href="#i-settings"/></svg></button>
     </span>
   </header>
@@ -822,7 +840,7 @@ output { min-width: 4.5em; font-variant-numeric: tabular-nums; color: var(--subt
         <button type="button" class="btn danger" id="resetAllStatsBtn">Reset all wrongly written letter statistics</button>
         <button type="button" class="btn" id="resetCurStatsBtn">Reset the statistics of the current session</button>
       </div>
-      <p class="note">These statistics, your progress, the Mode and the Cursive / Print choice are always saved in this browser, independent of &ldquo;Remember settings&rdquo;. Cursive and Print keep separate statistics and progress; the reset buttons only change the one you practise now (<span class="script-name">Cursive</span>).</p>
+      <p class="note">These statistics, your progress, the Mode and the Cursive / Print choice are always saved in this browser, independent of &ldquo;Remember settings&rdquo;. The cloud button at the top shares the statistics and progress between your devices. Cursive and Print keep separate statistics and progress; the reset buttons only change the one you practise now (<span class="script-name">Cursive</span>).</p>
     </fieldset>
 
     <fieldset>
@@ -830,22 +848,6 @@ output { min-width: 4.5em; font-variant-numeric: tabular-nums; color: var(--subt
       <div class="btn-col">
         <button type="button" class="btn danger" id="resetProgressBtn">Reset all progress (rating, graph, records, streak, badges, totals)</button>
       </div>
-    </fieldset>
-
-    <fieldset>
-      <legend>Sync between devices</legend>
-      <p class="note" id="syncStatus" role="status"></p>
-      <div class="btn-col" id="syncOff">
-        <input type="text" id="syncLink" class="sync-link" placeholder="Paste the connection link here" aria-label="Connection link" autocomplete="off" spellcheck="false">
-        <button type="button" class="btn" id="syncConnectBtn">Connect</button>
-      </div>
-      <div class="btn-col" id="syncOn" hidden>
-        <button type="button" class="btn" id="syncNowBtn">Sync now</button>
-        <button type="button" class="btn" id="syncOpenBtn">Open the Google Sheet</button>
-        <button type="button" class="btn" id="syncCopyBtn">Copy link for another device</button>
-        <button type="button" class="btn" id="syncOffBtn">Disconnect this device</button>
-      </div>
-      <p class="note">Statistics, progress and badges of Cursive and Print are combined in your own Google Sheet. Settings stay on each device. Keep the link private. How to set it up: <a href="https://github.com/ingoor/hebrew-writing-trainer/tree/main/google-sheet" target="_blank" rel="noopener">instructions</a>.</p>
     </fieldset>
 
     <fieldset>
@@ -873,6 +875,27 @@ output { min-width: 4.5em; font-variant-numeric: tabular-nums; color: var(--subt
     </div>
   </form>
 </dialog>
+
+<dialog id="syncDlg" aria-labelledby="syncTitle">
+  <form method="dialog" class="dlg">
+    <div class="dlg-top">
+      <h2 id="syncTitle">Sync between devices</h2>
+      <button type="submit" value="close" class="btn primary">Close</button>
+    </div>
+    <p class="note" id="syncStatus" role="status"></p>
+    <div class="btn-col" id="syncOff">
+      <input type="text" id="syncLink" class="sync-link" placeholder="Paste the connection link here" aria-label="Connection link" autocomplete="off" spellcheck="false">
+      <button type="button" class="btn" id="syncConnectBtn">Connect</button>
+    </div>
+    <div class="btn-col" id="syncOn" hidden>
+      <button type="button" class="btn" id="syncNowBtn">Sync now</button>
+      <button type="button" class="btn" id="syncOpenBtn">Open the Google Sheet</button>
+      <button type="button" class="btn" id="syncCopyBtn">Copy link for another device</button>
+      <button type="button" class="btn" id="syncOffBtn">Disconnect this device</button>
+    </div>
+    <p class="note">Statistics, progress and badges of Cursive and Print are combined in your own Google Sheet. Settings stay on each device. Keep the link private. How to set it up: <a href="https://github.com/ingoor/hebrew-writing-trainer/tree/main/google-sheet" target="_blank" rel="noopener">instructions</a>.</p>
+  </form>
+</dialog>
 <script>
 (() => {
 'use strict';
@@ -884,12 +907,13 @@ const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 const fmtTime = ms => { const s = Math.floor(ms / 1000); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
 
 const origEl = $('orig'), writtenEl = $('written'), dlg = $('settingsDlg');
+const dialogOpen = () => dlg.open || $('syncDlg').open;
 const lockBadge = $('lockBadge'), statusEl = $('status'), doneBanner = $('doneBanner');
 const timerEl = $('timer'), pauseBtn = $('pauseBtn');
 const voiceSelect = $('voiceSelect'), voiceHelp = $('voiceHelp'), voiceNotice = $('voiceNotice');
 
 /* ================= settings ================= */
-const APP_VERSION = 'v8';       // shown in Settings; keep it the same as VERSION in sw.js
+const APP_VERSION = 'v9';       // shown in Settings; keep it the same as VERSION in sw.js
 const STORAGE_KEY = 'hebrew-writing-trainer.settings.v1';
 const SIZE_MIN = 40;            // writing size in percent of the largest size that fits
 const DEFAULTS = Object.freeze({
@@ -4095,7 +4119,7 @@ origEl.addEventListener('drop', e => {
 
 /* Paste: always replaces the original text and restarts; never allowed into the typed field */
 document.addEventListener('paste', e => {
-  if (dlg.open) return;
+  if (dialogOpen()) return;
   /* Decide by the focused element: Chromium aims clipboard events at the selection, which may still sit in the typed field. */
   const a = document.activeElement;
   if (a && a.closest && a.closest('input, textarea, select')) return;
@@ -4139,7 +4163,7 @@ $('clearBtn').addEventListener('click', clearAll);
 
 /* ================= global keys (for a hardware keyboard) ================= */
 document.addEventListener('keydown', e => {
-  if (dlg.open) return;                          // Esc closes the dialog natively
+  if (dialogOpen()) return;                          // Esc closes the dialog natively
   const t = e.target, editing = t === origEl || origEl.contains(t) || (t.closest && t.closest('input, select, textarea'));
   if (e.key === 'Escape' && !e.repeat) { if (state.timer.started && !state.complete) { e.preventDefault(); togglePause(); } return; }
   if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.altKey) { e.preventDefault(); doRestart(); return; }
@@ -4272,7 +4296,7 @@ const ORIENT_KEY = 'hebrew-writing-trainer.landscape.v1';
   if (!wanted) return;
   const onTap = async e => {
     if (on || !wanted) { document.removeEventListener('click', onTap); return; }
-    if (dlg.open || !(e.target instanceof Element) || e.target.closest('.stage, select, input, textarea, [contenteditable], dialog, #fullBtn, #rotateBtn')) return;
+    if (dialogOpen() || !(e.target instanceof Element) || e.target.closest('.stage, select, input, textarea, [contenteditable], dialog, #fullBtn, #rotateBtn')) return;
     document.removeEventListener('click', onTap);
     await turnOn();
   };
@@ -4610,6 +4634,10 @@ const Sync = (() => {
     catch (_) { window.prompt('Copy this link and keep it private:', link); }
   }
   function paint() {
+    const btn = $('syncBtn');
+    btn.dataset.sync = !z ? 'off' : running ? 'busy' : z.err ? 'error' : z.at ? 'on' : 'busy';
+    btn.title = !z ? 'Sync between devices: not connected' : running ? 'Syncing…' : z.err ? 'Sync failed: ' + z.err : z.at ? 'Synced ' + fmtDateTime(z.at) : 'Not synced yet';
+    btn.setAttribute('aria-label', btn.title);
     $('syncOff').hidden = !!z; $('syncOn').hidden = !z;
     $('syncNowBtn').disabled = running; $('syncOpenBtn').hidden = !(z && z.url);
     const n = waiting();
@@ -4623,7 +4651,10 @@ const Sync = (() => {
     $('syncOpenBtn').addEventListener('click', () => window.open(z.url, '_blank', 'noopener'));
     $('syncCopyBtn').addEventListener('click', copyLink);
     $('syncOffBtn').addEventListener('click', disconnect);
-    $('settingsBtn').addEventListener('click', paint);
+    $('syncBtn').addEventListener('click', () => { Speech.stopAll(); Model.stop(); paint(); $('syncDlg').showModal(); });
+    $('syncDlg').addEventListener('close', () => { if (currentTab === 'practice' && Model.letter) Model.showStatic(); });
+    // Enter in the link field connects instead of closing the dialog
+    $('syncLink').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); connect($('syncLink').value); } });
     window.addEventListener('hashchange', fromAddress);
     window.addEventListener('online', () => soon(1000));
     document.addEventListener('visibilitychange', () => {
@@ -4706,7 +4737,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   const updating = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (!updating) return;
-    if (!state.timer.started && !dlg.open) location.reload();
+    if (!state.timer.started && !dialogOpen()) location.reload();
     else hint('A new version of the app is ready. Reopen the app to use it.');
   });
 }

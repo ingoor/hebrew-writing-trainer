@@ -15,7 +15,7 @@ The Hebrew Writing Trainer can share statistics, progress and badges between all
 ## Connect a device
 
 Open the sheet on the device, go to the tab **Connect** and tap the link in cell B4. The app opens and asks before it
-connects. You can also use **Settings > Sync between devices > Copy link for another device** in the app.
+connects. You can also use the **cloud button** at the top of the app > **Copy link for another device**. A green tick on the cloud means that the last sync succeeded.
 
 **Keep the link private.** Whoever has it can read and change your progress. Never put it in this repo. If it got into
 the wrong hands, run the function `newKey` in the script and connect your devices again.
