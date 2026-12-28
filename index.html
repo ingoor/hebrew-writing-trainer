@@ -427,6 +427,14 @@ output { min-width: 4.5em; font-variant-numeric: tabular-nums; color: var(--subt
 .btn-col { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 4px 0; }
 .dlg-actions { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .credit { font-size: 12.5px; color: var(--subtle); margin: 0 0 14px; }
+/* the last 20 texts */
+.text-list { list-style: none; margin: 0; padding: 0; }
+.text-list li { display: flex; align-items: stretch; gap: 6px; border-bottom: 2px solid var(--strong); }
+.text-open { flex: 1; min-width: 0; min-height: 60px; padding: 8px 4px; border: 0; background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.text-open:focus-visible, .text-list .x-btn:focus-visible { outline: 3px solid var(--ring); outline-offset: -3px; }
+.text-line { font-size: 20px; line-height: 1.35; text-align: right; overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.text-sub { display: block; margin-top: 2px; font-size: 13px; color: var(--subtle); }
+.text-list .x-btn { min-width: 48px; }
 /* cloud button: green tick = synced, ring = syncing, red ! = the last sync failed. The sign inside tells them apart on grey e-ink screens. */
 #syncBtn { position: relative; }
 .sync-dot { position: absolute; right: 1px; bottom: 1px; width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--bg); display: grid; place-items: center;
@@ -459,6 +467,7 @@ output { min-width: 4.5em; font-variant-numeric: tabular-nums; color: var(--subt
   <symbol id="i-theme-auto" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></symbol>
   <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M6.657 18c-2.572 0 -4.657 -2.007 -4.657 -4.483c0 -2.475 2.085 -4.482 4.657 -4.482c.393 -1.762 1.794 -3.2 3.675 -3.773c1.88 -.572 3.956 -.193 5.444 1c1.488 1.19 2.162 3.007 1.77 4.769h.99c1.913 0 3.464 1.56 3.464 3.486c0 1.927 -1.551 3.487 -3.465 3.487h-11.878"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l5 5l10 -10"/></symbol>
+  <symbol id="i-history" viewBox="0 0 24 24"><path d="M12 8v4l2 2M3.05 11a9 9 0 1 1 .5 4m-.5 5v-5h5"/></symbol>
   <symbol id="i-replay" viewBox="0 0 24 24"><path d="M19.95 11a8 8 0 1 0 -.5 4m.5 5v-5h-5"/></symbol>
   <symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 13a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v6a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z"/><path d="M15 9a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v10a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z"/><path d="M9 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v14a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z"/></symbol>
   <symbol id="i-trend" viewBox="0 0 24 24"><path d="M3 17l6 -6l4 4l8 -8"/><path d="M14 7l7 0l0 7"/></symbol>
@@ -510,6 +519,7 @@ output { min-width: 4.5em; font-variant-numeric: tabular-nums; color: var(--subt
       <span id="origLabel" hidden>Original Hebrew Text</span>
       <div class="orig-row">
         <span class="side-icons">
+          <button type="button" id="textsBtn" class="icon-btn small" title="My last 20 texts" aria-label="My last 20 texts"><svg class="ico" aria-hidden="true"><use href="#i-history"/></svg></button>
           <button type="button" id="pasteBtn" class="icon-btn small" title="Paste from the clipboard" aria-label="Paste from the clipboard"><svg class="ico" aria-hidden="true"><use href="#i-clipboard"/></svg></button>
           <button type="button" id="clearBtn" class="icon-btn small" title="Clear the text" aria-label="Clear the text"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button>
           <span id="lockBadge" class="lock-ico" role="img" hidden><svg class="ico" aria-hidden="true"><use href="#i-lock"/></svg></span>
@@ -840,7 +850,7 @@ output { min-width: 4.5em; font-variant-numeric: tabular-nums; color: var(--subt
         <button type="button" class="btn danger" id="resetAllStatsBtn">Reset all wrongly written letter statistics</button>
         <button type="button" class="btn" id="resetCurStatsBtn">Reset the statistics of the current session</button>
       </div>
-      <p class="note">These statistics, your progress, the Mode and the Cursive / Print choice are always saved in this browser, independent of &ldquo;Remember settings&rdquo;. The cloud button at the top shares the statistics and progress between your devices. Cursive and Print keep separate statistics and progress; the reset buttons only change the one you practise now (<span class="script-name">Cursive</span>).</p>
+      <p class="note">These statistics, your progress, the Mode and the Cursive / Print choice are always saved in this browser, independent of &ldquo;Remember settings&rdquo;. The cloud button at the top shares the statistics, the progress and your last 20 texts between your devices. Cursive and Print keep separate statistics and progress; the reset buttons only change the one you practise now (<span class="script-name">Cursive</span>).</p>
     </fieldset>
 
     <fieldset>
@@ -857,7 +867,7 @@ output { min-width: 4.5em; font-variant-numeric: tabular-nums; color: var(--subt
         <button type="button" class="btn" id="importDataBtn">Import from a file</button>
         <input type="file" id="importDataFile" accept=".json,application/json" hidden>
       </div>
-      <p class="note">The file holds Cursive and Print statistics, progress, badges and settings. Use it to move your data to another browser or address. Importing replaces the data saved here.</p>
+      <p class="note">The file holds Cursive and Print statistics, progress, badges, your last 20 texts and settings. Use it to move your data to another browser or address. Importing replaces the data saved here.</p>
     </fieldset>
     <p class="note">App version: <strong id="appVersion"></strong></p>
 
@@ -873,6 +883,17 @@ output { min-width: 4.5em; font-variant-numeric: tabular-nums; color: var(--subt
       <button type="button" class="btn" id="resetSettingsBtn">Reset to defaults</button>
       <button type="submit" value="close" class="btn primary">Close</button>
     </div>
+  </form>
+</dialog>
+
+<dialog id="textsDlg" aria-labelledby="textsTitle">
+  <form method="dialog" class="dlg">
+    <div class="dlg-top">
+      <h2 id="textsTitle">My last 20 texts</h2>
+      <button type="submit" value="close" class="btn primary">Close</button>
+    </div>
+    <p class="note" id="textsNote" role="status"></p>
+    <ul id="textList" class="text-list"></ul>
   </form>
 </dialog>
 
@@ -893,7 +914,7 @@ output { min-width: 4.5em; font-variant-numeric: tabular-nums; color: var(--subt
       <button type="button" class="btn" id="syncCopyBtn">Copy link for another device</button>
       <button type="button" class="btn" id="syncOffBtn">Disconnect this device</button>
     </div>
-    <p class="note">Statistics, progress and badges of Cursive and Print are combined in your own Google Sheet. Settings stay on each device. Keep the link private. How to set it up: <a href="https://github.com/ingoor/hebrew-writing-trainer/tree/main/google-sheet" target="_blank" rel="noopener">instructions</a>.</p>
+    <p class="note">Statistics, progress and badges of Cursive and Print and your last 20 texts are combined in your own Google Sheet. Settings stay on each device. Keep the link private. How to set it up: <a href="https://github.com/ingoor/hebrew-writing-trainer/tree/main/google-sheet" target="_blank" rel="noopener">instructions</a>.</p>
   </form>
 </dialog>
 <script>
@@ -907,13 +928,13 @@ const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 const fmtTime = ms => { const s = Math.floor(ms / 1000); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
 
 const origEl = $('orig'), writtenEl = $('written'), dlg = $('settingsDlg');
-const dialogOpen = () => dlg.open || $('syncDlg').open;
+const dialogOpen = () => dlg.open || $('syncDlg').open || $('textsDlg').open;
 const lockBadge = $('lockBadge'), statusEl = $('status'), doneBanner = $('doneBanner');
 const timerEl = $('timer'), pauseBtn = $('pauseBtn');
 const voiceSelect = $('voiceSelect'), voiceHelp = $('voiceHelp'), voiceNotice = $('voiceNotice');
 
 /* ================= settings ================= */
-const APP_VERSION = 'v9';       // shown in Settings; keep it the same as VERSION in sw.js
+const APP_VERSION = 'v10';       // shown in Settings; keep it the same as VERSION in sw.js
 const STORAGE_KEY = 'hebrew-writing-trainer.settings.v1';
 const SIZE_MIN = 40;            // writing size in percent of the largest size that fits
 const DEFAULTS = Object.freeze({
@@ -1334,6 +1355,7 @@ const elapsed = () => state.timer.acc + (state.timer.running ? performance.now()
 function timerStartOrResume() {
   const t = state.timer;
   if (state.complete) return;
+  if (!t.started) Texts.used();                // the first pen stroke
   t.started = true; t.paused = false;
   if (!t.running) { t.running = true; t.since = performance.now(); }
 }
@@ -3448,7 +3470,7 @@ function firstWritableOfWord(w) {
 }
 /* You reach a word: show its English translation (kept until the word is written) and say it if wanted. */
 function wordComing(w) {
-  if (w < 0 || state.mode === 'alpha') return;
+  if (!state.words[w] || state.mode === 'alpha') return;   // no words: “My text” is still empty
   if (settings.showTranslation) showWordTip(w, true);
   if (settings.speakWordPreview && multiUnit()) Speech.word(state.words[w].say);
 }
@@ -3563,10 +3585,87 @@ function clearAll() {
   origEl.focus();
 }
 
+/* ================= the last 20 texts ================= */
+/* A text enters the list with its first pen stroke; the alphabet does not. Writing a text again moves it to the top.
+   One list for Cursive and Print: [{ i: id made from the text, u: last used, x: text, m: mode it came from }], newest first. */
+const TEXTS_KEY = 'hebrew-writing-trainer.texts.v1';
+const Texts = (() => {
+  const MAX = 20, MAX_SIZE = 39000;            // one cell of the Google Sheet holds 50,000 characters
+  const valid = o => !!o && typeof o.x === 'string' && !!o.x.trim() && JSON.stringify(o.x).length <= MAX_SIZE;
+  let list = [];
+  try { const o = JSON.parse(localStorage.getItem(TEXTS_KEY) || 'null'); if (Array.isArray(o)) list = o.filter(t => valid(t) && t.i && t.u > 0); } catch (_) { /* unreadable: start fresh */ }
+  const find = i => list.find(t => t.i === i);
+  function save() {
+    list = list.sort((a, b) => b.u - a.u).slice(0, MAX);
+    if (!importingData) try { localStorage.setItem(TEXTS_KEY, JSON.stringify(list)); } catch (_) { /* storage full or blocked */ }
+    if ($('textsDlg').open) render();
+  }
+  /* The same text gets the same id on every device (cyrb53 hash). */
+  function idOf(x) {
+    let a = 0xdeadbeef, b = 0x41c6ce57;
+    for (let k = 0; k < x.length; k++) { const c = x.charCodeAt(k); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); }
+    a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
+    b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+    return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36) + '-' + x.length.toString(36);
+  }
+  function used() {
+    if (state.mode === 'alpha') return;
+    const x = normalizeFull(state.orig);
+    if (!x) return;
+    if (!valid({ x })) { hint('This text is too long for the list of your last 20 texts.', true); return; }
+    const i = idOf(x), had = find(i);
+    const t = { i, u: Math.max(Date.now(), had ? had.u + 1 : 0), x, m: had ? had.m : state.mode };
+    list = [t, ...list.filter(o => o !== had)];
+    save();
+    Sync.text(i, t.u);
+  }
+  function remove(t) {
+    list = list.filter(o => o.i !== t.i);
+    save();
+    Sync.text(t.i, Math.max(Date.now(), t.u + 1), true);
+  }
+  /* Opens a text as your own text, so that Restart repeats it instead of making a new one. */
+  function open(t) {
+    $('textsDlg').close();
+    lastManualText = t.x;
+    if (state.mode === 'manual') loadOriginal(t.x); else setMode('manual');
+    if (currentTab !== 'practice') showTab('practice');
+  }
+  function render() {
+    $('textsNote').textContent = (list.length ? 'Tap a text to write it again. ' : 'No texts yet. A text appears here as soon as you start writing it; the alphabet is left out. ') + Sync.textsState();
+    $('textList').replaceChildren(...list.map(t => {
+      const li = mk('li'), b = mk('button', 'text-open'), line = mk('span', 'text-line', t.x.slice(0, 300)), x = mk('button', 'x-btn', '×');
+      const n = t.x.split(/\s+/).filter(w => HEB_RE.test(w)).length;
+      line.lang = 'he'; line.dir = 'rtl';
+      b.type = x.type = 'button';
+      b.append(line, mk('span', 'text-sub', `${t.m === 'auto' ? 'Auto Suggest' : 'My own text'} · ${n} word${n === 1 ? '' : 's'} · ${fmtDateTime(t.u)}`));
+      x.title = 'Remove from the list'; x.setAttribute('aria-label', x.title);
+      b.addEventListener('click', () => open(t));
+      x.addEventListener('click', () => remove(t));
+      li.append(b, x);
+      return li;
+    }));
+  }
+  /* Texts used or removed on other devices. pending(i): time of a change made here that the sheet does not know yet. */
+  function merge(items, pending) {
+    for (const it of items) {
+      const had = find(it.i);
+      if ((had && had.u >= it.u) || pending(it.i) >= it.u) continue;
+      if (it.v !== null && !valid(it.v)) continue;
+      if (had) list.splice(list.indexOf(had), 1);
+      if (it.v) list.push({ i: it.i, u: it.u, x: it.v.x, m: it.v.m === 'auto' ? 'auto' : 'manual' });
+    }
+    save();
+  }
+  $('textsBtn').addEventListener('click', () => { Speech.stopAll(); Model.stop(); $('textsDlg').showModal(); render(); Sync.soon(0); });
+  $('textsDlg').addEventListener('close', () => { if (currentTab === 'practice' && Model.letter) Model.showStatic(); });
+  return { used, merge, find, render, all: () => list, latest: () => (list.length ? list[0].x : '') };
+})();
+
 /* ================= mode: Alphabet / Manual Paste Text / Auto Suggest ================= */
 const MODE_KEY = 'hebrew-writing-trainer.mode.v1';
 const MODES = ['alpha', 'manual', 'auto'];
-let lastManualText = '';                       // restored when switching back to manual (same app opening only)
+let lastManualText = null;                     // shown again when switching back to manual; until then the latest text of the list
 function loadMode() { try { const m = localStorage.getItem(MODE_KEY); return MODES.includes(m) ? m : 'alpha'; } catch (_) { return 'alpha'; } }
 function loadGenerated() {
   hidePasteMsg();
@@ -3595,7 +3694,7 @@ function setMode(mode) {
   state.mode = mode;
   try { localStorage.setItem(MODE_KEY, mode); } catch (_) { /* ignore */ }
   updateModeUI();
-  if (mode === 'manual') { setOriginalText(lastManualText); restart(); }
+  if (mode === 'manual') { setOriginalText(normalizeFull(lastManualText ?? Texts.latest())); restart(); }
   else loadGenerated();
 }
 for (const b of document.querySelectorAll('.seg-btn')) b.addEventListener('click', () => { setMode(b.dataset.mode); if (currentTab !== 'practice') showTab('practice'); });
@@ -4423,7 +4522,7 @@ dlg.addEventListener('close', () => { if (currentTab === 'practice' && Model.let
 /* The script of the sheet and its set-up are in the folder google-sheet of the repo. Every text (p), its letter statistics (s),
    every badge (b) and every reset (r) is one item. Changed items are sent; the answer holds what changed on other devices.
    Kept in the browser: z = { id, key: the connection, uid, since: the state of the sheet known here, dirty: { item: {u: changed, x: deleted} },
-   resets: { reset: time already applied }, at, url, err }. The app works fully without a connection. */
+   resets: { reset: time already applied }, texts: the script in the sheet knows the last 20 texts, at, url, err }. The app works fully without a connection. */
 const SYNC_KEY = 'hebrew-writing-trainer.sync.v1', DEVICE_KEY = 'hebrew-writing-trainer.device.v1';
 const Sync = (() => {
   const LINK = /#sync=([\w-]{20,200})\.(\w{16,100})\s*$/, SCRIPTS = ['cursive', 'print'], CHUNK = 400;
@@ -4475,7 +4574,16 @@ const Sync = (() => {
     keep(); soon(500);
     return at;
   }
+  /* The last 20 texts are shared by Cursive and Print. A script from before v10 would drop them, so they wait until it is updated. */
+  function text(i, u, gone) { if (!z || !z.texts) return; mark(`t|all|${i}`, u, gone); keep(); soon(3000); }
+  function textsState() {
+    return !z ? 'The list is saved on this device only. Use the cloud button at the top to share it.'
+      : z.texts ? 'The list is shared with your other devices.'
+      : z.at ? 'The list is not shared yet: the script in your Google Sheet must be updated once.' : '';
+  }
+  const markTexts = () => { for (const t of Texts.all()) mark(`t|all|${t.i}`, t.u); };
   function markAll() {
+    if (z.texts) markTexts();
     for (const c of SCRIPTS) {
       const st = c === currentScript ? store : loadStore(c);
       for (const s of st.sessions) if (s.t > 0) mark(`s|${c}|${s.t}`, s.u || 0);
@@ -4499,6 +4607,7 @@ const Sync = (() => {
       if (y === 'r') v = { t: d.u };
       else if (y === 'b') { const b = BADGES.find(q => q.id === i); v = { t: d.u, n: b ? b.name : i }; }
       else if (d.x) v = null;
+      else if (y === 't') { const t = Texts.find(i); if (!t) { delete z.dirty[id]; continue; } v = { t: t.u, m: t.m, x: t.x }; }
       else { const o = find(y, c, i); if (!o) { delete z.dirty[id]; continue; } v = { ...o }; delete v.u; }
       sent[id] = d.u;
       items.push({ y, c, i, u: d.u, v });
@@ -4535,6 +4644,9 @@ const Sync = (() => {
       if (/^https:\/\/docs\.google\.com\//.test(a.url)) z.url = a.url;
       fails = 0;
       more = Object.keys(sent).length >= CHUNK;
+      if (a.texts && !z.texts) { markTexts(); z.since = 0; more = true; }   // the script was updated: exchange all texts once
+      z.texts = !!a.texts;
+      if ($('textsDlg').open) Texts.render();
     } catch (e) { if (z === mine) { z.err = e.message; fails++; } }
     finally {
       running = false;
@@ -4557,6 +4669,8 @@ const Sync = (() => {
 
   /* Puts the items of other devices into the data saved here. */
   function apply(items) {
+    const texts = items.filter(it => it && it.y === 't' && it.c === 'all');
+    if (texts.length) Texts.merge(texts, i => (z.dirty[`t|all|${i}`] || { u: 0 }).u);
     for (const c of SCRIPTS) {
       const list = items.filter(it => it && it.c === c);
       if (!list.length) continue;
@@ -4608,7 +4722,7 @@ const Sync = (() => {
     const m = LINK.exec(String(link).trim());
     if (!m) { const msg = 'This is not a connection link. Copy it from the tab “Connect” of your Google Sheet.'; hint(msg, true); $('syncStatus').textContent = msg; return; }
     if (z && z.id === m[1] && z.key === m[2]) { hint('This device is already connected.'); run(); return; }
-    if (!window.confirm('Combine the statistics, progress and badges on this device with your Google Sheet, and keep them in sync?')) return;
+    if (!window.confirm('Combine the statistics, progress, badges and last 20 texts on this device with your Google Sheet, and keep them in sync?')) return;
     z = { id: m[1], key: m[2], since: 0, dirty: {}, resets: {}, all: 1, at: 0, err: '' };
     $('syncLink').value = '';
     keep(); paint();
@@ -4664,7 +4778,7 @@ const Sync = (() => {
     paint(); fromAddress();
     soon(500);
   }
-  return { on, note, badge, dropSession, reset, soon, start, sendAllAgain };
+  return { on, note, badge, text, textsState, dropSession, reset, soon, start, sendAllAgain };
 })();
 
 /* ================= start ================= */
@@ -4696,7 +4810,7 @@ state.mode = loadMode();
 updateModeUI();
 updateScriptUI();
 updateUnitUI();
-if (state.mode === 'manual') { setOriginalText(''); restart(); }
+if (state.mode === 'manual') { setOriginalText(normalizeFull(Texts.latest())); restart(); }
 else loadGenerated();
 showTab('practice');
 state.booting = false;

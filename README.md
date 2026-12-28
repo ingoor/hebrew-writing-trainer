@@ -6,4 +6,6 @@ Open: https://ingoor.github.io/hebrew-writing-trainer/
 
 Installable from Chrome ("Add to Home screen") and works offline after the first visit.
 
-Statistics, progress and badges can be shared between devices through a Google Sheet: see [google-sheet](google-sheet/README.md).
+The last 20 texts are kept and can be written again (clock button next to the text).
+
+Statistics, progress, badges and the last 20 texts can be shared between devices through a Google Sheet: see [google-sheet](google-sheet/README.md).

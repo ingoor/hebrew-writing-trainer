@@ -1,6 +1,6 @@
 # Progress in a Google Sheet
 
-The Hebrew Writing Trainer can share statistics, progress and badges between all devices through a Google Sheet.
+The Hebrew Writing Trainer can share statistics, progress, badges and the last 20 texts between all devices through a Google Sheet.
 `Code.gs` is the script that belongs in that sheet. It is free and runs in your own Google account.
 
 ## Set it up once (on a computer)
@@ -24,6 +24,8 @@ the wrong hands, run the function `newKey` in the script and connect your device
 
 - The history of all devices is combined. A text that is on two devices, for example after an import, counts once.
 - **Texts** has one row per text, **Letters** the letters tried and written wrongly, **Badges** the badges with the date they were first earned.
+- **Recent texts** has the last 20 texts, the same list on every device. Writing a text again moves it to the top; removing it in the app removes it everywhere.
+  A script from before v10 of the app does not know this tab. Update it once as described in the last point; the tab is then made by itself.
 - The tabs are for reading. Edits by hand are not taken over, and a row that is simply removed comes back only if a device sends it again.
 - A reset in the app deletes the data in the sheet and on all devices. It is listed in the tab **Resets**.
 - Settings are not shared.
