@@ -1,5 +1,5 @@
 /**
- * Hebrew Writing Trainer: keeps the statistics, progress and badges of all devices in this Google Sheet.
+ * Hebrew Writing Trainer: keeps the statistics, progress, badges and last 20 texts of all devices in this Google Sheet.
  * The app sends its changes to doPost and gets back what changed elsewhere.
  * How to set it up: see README.md in this folder. Run setup() once, then deploy as a web app.
  *
@@ -19,9 +19,14 @@ const KINDS = {
     show: (v, r) => [date(v.t), script(r), tries(v), wrong(v),
       Object.keys(v.miss).sort((a, b) => num(v.miss[b].n) - num(v.miss[a].n)).map(c => c + ' ' + num(v.miss[c].n)).join(', ')] },
   b: { tab: 'Badges', head: ['Earned', 'Script', 'Badge', 'Device'], formats: {}, show: (v, r) => [date(v.t), script(r), lit(text(v.n))] },
+  t: { tab: 'Recent texts', head: ['Last used', 'Text', 'Words', 'Source', 'Device'], formats: {},
+    show: (v, r) => v ? [date(r.u), lit(v.x.replace(/\s+/g, ' ').slice(0, 500)), v.x.split(/\s+/).filter(w => /[א-ת]/.test(w)).length, v.m === 'auto' ? 'Auto Suggest' : 'Own text']
+      : [date(r.u), '(removed)', '', ''] },
   r: { tab: 'Resets', head: ['Date', 'Script', 'What was deleted', 'Device'], formats: {},
     show: (v, r) => [date(v.t), script(r), r.k.split('|')[1] === 's' ? 'Letter statistics' : 'Progress and badges'] }
 };
+
+const TEXTS = 20, REMOVED = 100;       // recent texts to keep, and removed ones to remember so that no device brings them back
 
 /* ── Requests from the app ── */
 function doGet() {
@@ -45,8 +50,8 @@ function doPost(e) {
   return ContentService.createTextOutput(JSON.stringify(answer)).setMimeType(ContentService.MimeType.JSON);
 }
 
-/* An item is { y: kind (p, s, b or r), c: script, i: id, u: when it changed (ms), v: the record, or null when it was deleted }.
-   For p and s the id is the start time of the text. A reset (r) deletes everything of its kind up to its time. */
+/* An item is { y: kind (p, s, b, t or r), c: script ('all' for t), i: id, u: when it changed (ms), v: the record, or null when it was deleted }.
+   For p and s the id is the start time of the text, for t it is made from the text itself. A reset (r) deletes everything of its kind up to its time. */
 function sync(q, props, now) {
   const book = SpreadsheetApp.getActiveSpreadsheet(), device = text(q.dev).slice(0, 40) || 'unknown', tabs = {};
   let old = num(props.getProperty('REV'));
@@ -72,6 +77,8 @@ function sync(q, props, now) {
     if (it.y === 'r') clearBefore(tabs, it);
   }
 
+  trimTexts(tabs.t);
+
   const changed = Object.keys(tabs).some(y => tabs[y].cleared || tabs[y].rows.some(r => r.dirty));
   const top = changed ? old + 1 : old;
   if (changed) {
@@ -88,16 +95,17 @@ function sync(q, props, now) {
     const cut = r.k.indexOf('|');
     out.push({ y, c: r.k.slice(0, cut), i: r.k.slice(cut + 1), u: r.u, v: json(r.data) });
   }
-  return { ok: true, uid, rev: top, url: book.getUrl(), items: out };
+  return { ok: true, texts: true, uid, rev: top, url: book.getUrl(), items: out };
 }
 
 function valid(it) {
-  if (!it || !KINDS[it.y] || (it.c !== 'cursive' && it.c !== 'print') || !/^[\w-]{1,40}$/.test(String(it.i))) return false;
+  if (!it || !KINDS[it.y] || (it.y === 't' ? it.c !== 'all' : it.c !== 'cursive' && it.c !== 'print') || !/^[\w-]{1,40}$/.test(String(it.i))) return false;
   const v = it.v;
-  if (v === null) return it.y === 's';
+  if (v === null) return it.y === 's' || it.y === 't';
   if (!v || typeof v !== 'object' || !num(v.t) || JSON.stringify(v).length > 40000) return false;
   if (it.y === 'p') return typeof v.k === 'number' && typeof v.e === 'number';
   if (it.y === 's') return !!v.att && typeof v.att === 'object' && !!v.miss && typeof v.miss === 'object';
+  if (it.y === 't') return typeof v.x === 'string' && !!v.x.trim();
   return it.y === 'b' || it.i === 's' || it.i === 'p';
 }
 /* Which of two versions of a record counts */
@@ -105,14 +113,14 @@ function newer(it, u, had) {
   const v = json(had.data);
   if (it.y === 'r') return it.v.t > (v ? v.t : 0);
   if (it.y === 'b') return !v || it.v.t < v.t;              // the first time it was earned
-  if (u !== had.u) return u > had.u;
+  if (u !== had.u || it.y === 't') return u > had.u;
   return size(it.y, it.v) > size(it.y, v);                  // from before syncing: the more complete one
 }
 function size(y, v) { return !v ? 0 : y === 'p' ? num(v.k) : tries(v); }
 
 /* Was this record deleted by a reset? */
 function gone(tabs, it) {
-  if (it.y === 'r') return false;
+  if (it.y === 'r' || it.y === 't') return false;
   const r = tabs.r.byKey.get(it.c + '|' + (it.y === 's' ? 's' : 'p')), v = r && json(r.data);
   return !!v && num(it.y === 'b' ? it.v.t : it.i) <= v.t;
 }
@@ -129,9 +137,20 @@ function clearBefore(tabs, reset) {
   }
 }
 
+/* Keeps the newest texts. Every device does the same with its own list. */
+function trimTexts(t) {
+  const newest = t.rows.slice().sort((a, b) => b.u - a.u);
+  const keep = new Set(newest.filter(r => r.data).slice(0, TEXTS).concat(newest.filter(r => !r.data).slice(0, REMOVED)));
+  if (keep.size === t.rows.length) return;
+  t.rows = t.rows.filter(r => keep.has(r));
+  t.byKey = new Map(t.rows.map(r => [r.k, r]));
+  t.cleared = true;
+}
+
 /* ── Reading and writing the tabs ── */
 function read(book, y) {
-  const sheet = book.getSheetByName(KINDS[y].tab), n = KINDS[y].head.length, rows = [], byKey = new Map();
+  /* Sheets from before this tab existed get it by themselves */
+  const sheet = book.getSheetByName(KINDS[y].tab) || (y === 't' ? prepare(book, y) : null), n = KINDS[y].head.length, rows = [], byKey = new Map();
   if (!sheet) throw new Error('The tab "' + KINDS[y].tab + '" is missing. Run setup again.');
   const last = sheet.getLastRow();
   let rev = 0;
@@ -152,7 +171,7 @@ function write(t, y, rev) {
   }
   const line = r => {
     if (r.dirty) r.rev = rev;
-    const v = json(r.data), shown = v ? kind.show(v, r) : [date(r.k.split('|')[1]), script(r), 0, 0, '(deleted)'];
+    const v = json(r.data), shown = v || y === 't' ? kind.show(v, r) : [date(r.k.split('|')[1]), script(r), 0, 0, '(deleted)'];
     return shown.concat([lit(r.dev), lit(r.k), lit(r.data), r.u, r.rev]);
   };
   const add = [];
@@ -183,21 +202,25 @@ function setup() {
   const book = SpreadsheetApp.getActiveSpreadsheet(), props = PropertiesService.getScriptProperties();
   if (!props.getProperty('KEY')) props.setProperty('KEY', secret());
   if (!props.getProperty('UID')) props.setProperty('UID', Utilities.getUuid());
-  Object.keys(KINDS).forEach((y, i) => {
-    const kind = KINDS[y], n = kind.head.length, s = book.getSheetByName(kind.tab) || book.insertSheet(kind.tab, i), rows = s.getMaxRows() - 1;
-    if (s.getMaxColumns() < n + HIDDEN.length) s.insertColumnsAfter(s.getMaxColumns(), n + HIDDEN.length - s.getMaxColumns());
-    s.getRange(1, 1, 1, n + HIDDEN.length).setValues([kind.head.concat(HIDDEN)]).setFontWeight('bold');
-    s.setFrozenRows(1);
-    s.getRange(2, 1, rows, 1).setNumberFormat('yyyy-mm-dd hh:mm');
-    for (const c in kind.formats) s.getRange(2, Number(c), rows, 1).setNumberFormat(kind.formats[c]);
-    s.getRange(2, n, rows, 3).setNumberFormat('@');
-    s.getRange(2, n + 3, rows, 2).setNumberFormat('0');
-    s.setColumnWidth(1, 140);
-    s.hideColumns(n + 1, HIDDEN.length);
-    if (!s.getProtections(SpreadsheetApp.ProtectionType.SHEET).length)
-      s.protect().setDescription('Filled in by the Hebrew Writing Trainer').setWarningOnly(true);
-  });
+  Object.keys(KINDS).forEach(y => prepare(book, y));
   showConnect(book, props);
+}
+
+function prepare(book, y) {
+  const kind = KINDS[y], n = kind.head.length, s = book.getSheetByName(kind.tab) || book.insertSheet(kind.tab, Object.keys(KINDS).indexOf(y)), rows = s.getMaxRows() - 1;
+  if (s.getMaxColumns() < n + HIDDEN.length) s.insertColumnsAfter(s.getMaxColumns(), n + HIDDEN.length - s.getMaxColumns());
+  s.getRange(1, 1, 1, n + HIDDEN.length).setValues([kind.head.concat(HIDDEN)]).setFontWeight('bold');
+  s.setFrozenRows(1);
+  s.getRange(2, 1, rows, 1).setNumberFormat('yyyy-mm-dd hh:mm');
+  for (const c in kind.formats) s.getRange(2, Number(c), rows, 1).setNumberFormat(kind.formats[c]);
+  s.getRange(2, n, rows, 3).setNumberFormat('@');
+  s.getRange(2, n + 3, rows, 2).setNumberFormat('0');
+  s.setColumnWidth(1, 140);
+  if (y === 't') s.setColumnWidth(2, 480);
+  s.hideColumns(n + 1, HIDDEN.length);
+  if (!s.getProtections(SpreadsheetApp.ProtectionType.SHEET).length)
+    s.protect().setDescription('Filled in by the Hebrew Writing Trainer').setWarningOnly(true);
+  return s;
 }
 
 /* Run this if the link got into the wrong hands: the old link stops working, and every device has to connect again. */
